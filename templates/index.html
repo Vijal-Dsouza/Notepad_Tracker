@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Notepad Tracker</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background-color: #f8f9fa;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background-color: white;
+      border-radius: 10px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      padding: 30px;
+      width: 80vw;
+      max-width: 900px;
+    }
+
+    h1 {
+      color: #333;
+      margin-bottom: 20px;
+      font-size: 28px;
+    }
+
+    input[type="text"] {
+      width: 80%;
+      padding: 10px;
+      font-size: 16px;
+      border: 2px solid #ccc;
+      border-radius: 6px;
+    }
+
+    button {
+      margin: 5px;
+      padding: 8px 16px;
+      font-size: 15px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      background-color: #007bff;
+      color: white;
+      transition: background-color 0.3s;
+    }
+
+    button:hover {
+      background-color: #0056b3;
+    }
+
+    textarea {
+      width: 90%;
+      height: 60vh;
+      margin-top: 15px;
+      padding: 12px;
+      font-size: 15px;
+      border-radius: 6px;
+      border: 1.5px solid #ccc;
+      resize: none;
+      font-family: Consolas, monospace;
+    }
+
+    #file-status {
+      margin-top: 10px;
+      font-size: 14px;
+      color: #666;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>Notepad Tracker</h1>
+    
+    <input type="text" id="filePath" placeholder="Enter file path (e.g. C:/Users/You/Desktop/note.txt)" />
+    <div>
+      <button id="newFileBtn">New File</button>
+      <button id="loadFileBtn">Open File</button>
+    </div>
+
+    <textarea id="txtarea" placeholder="Start typing your notes..."></textarea>
+    <div id="file-status">No file selected</div>
+  </div>
+
+  <script>
+    let timer;
+
+    function autoSaveSetup() {
+      const timeoutVal = 2000;
+      const txt = document.getElementById("txtarea");
+      const fileStatus = document.getElementById("file-status");
+
+      txt.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          const userPath = document.getElementById('filePath').value.trim();
+          if (!userPath) {
+            fileStatus.textContent = " Please enter a file path before typing.";
+            return;
+          }
+
+          fetch('/file-updated', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path: userPath, content: txt.value })
+          })
+          .then(res => res.json())
+          .then(data => {
+            if (data.error) fileStatus.textContent = " " + data.error;
+            else fileStatus.textContent = "Auto-saved and committed!";
+          })
+          .catch(() => fileStatus.textContent = "Save failed.");
+        }, timeoutVal);
+      });
+    }
+
+    function setupFileButtons() {
+      const loadFileBtn = document.getElementById("loadFileBtn");
+      const newFileBtn = document.getElementById("newFileBtn");
+      const fileStatus = document.getElementById("file-status");
+      const txtarea = document.getElementById("txtarea");
+
+      // Open existing file
+      loadFileBtn.addEventListener("click", () => {
+        const userPath = document.getElementById("filePath").value.trim();
+        if (!userPath) {
+          alert("Please enter a valid file path to open.");
+          return;
+        }
+
+        fetch("/read-file", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ path: userPath })
+        })
+        .then(res => res.json())
+        .then(data => {
+          if (data.error) fileStatus.textContent = " " + data.error;
+          else {
+            txtarea.value = data.content || "";
+            fileStatus.textContent = "File loaded successfully.";
+          }
+        });
+      });
+
+      // Create a new file (empty)
+      newFileBtn.addEventListener("click", () => {
+        const userPath = document.getElementById("filePath").value.trim();
+        if (!userPath) {
+          alert("Please enter a valid file path to create.");
+          return;
+        }
+
+        fetch("/create-file", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ path: userPath })
+        })
+        .then(res => res.json())
+        .then(data => {
+          if (data.error) fileStatus.textContent = " " + data.error;
+          else {
+            txtarea.value = "";
+            fileStatus.textContent = "New file created!";
+          }
+        });
+      });
+    }
+
+    window.onload = () => {
+      setupFileButtons();
+      autoSaveSetup();
+    };
+  </script>
+</body>
+</html>
